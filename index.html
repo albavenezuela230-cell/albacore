@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ALBA - Chat Realtime</title>
+    
+    <meta name="google-site-verification" content="nl6v_QzqlKHrWzSxheM7XmbGIOSp7w_Q4PSJiK4uGeQ" />
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { darkBg: '#0b0b0b', darkCard: '#141414', gold: { light: '#f3e5ab', DEFAULT: '#d4af37', dark: '#aa8c2c' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-darkBg text-gray-200 font-sans min-h-screen flex flex-col justify-between select-none">
+
+    <div id="toast" class="fixed top-5 right-5 z-50 bg-zinc-900 border border-gold text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl hidden"></div>
+
+    <div id="modalPoliticas" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-darkCard border border-zinc-800 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+                <h3 class="text-sm font-bold text-gold uppercase tracking-wider">Políticas de Privacidad</h3>
+                <button type="button" onclick="cerrarPoliticas()" class="text-gray-500 hover:text-white text-xs"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            <div class="text-[11px] text-gray-400 space-y-3 max-h-[250px] overflow-y-auto pr-1">
+                <p><strong>1. Datos Recopilados:</strong> En ALBA protegemos tu información. Al registrarte recopilamos tu nombre de usuario, correo electrónico, estado de residencia y la imagen opcional de perfil.</p>
+                <p><strong>2. Uso de la Información:</strong> Tus datos se almacenan de manera segura utilizando los servicios de Firebase y son estrictamente utilizados para permitir la mensajería en tiempo real y conectarte con amigos dentro de la plataforma.</p>
+                <p><strong>3. Archivos y Multimedia:</strong> Las imágenes y videos enviados a través del chat se codifican localmente y se transfieren únicamente con fines de visualización entre los participantes de la conversación.</p>
+                <p><strong>4. Seguridad:</strong> No compartimos ni vendemos tu información a terceras empresas bajo ningún concepto (Real Privacidad y Cero Comercio de Datos).</p>
+            </div>
+            <button type="button" onclick="cerrarPoliticas()" class="w-full bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2 rounded-xl text-xs transition-colors">Entendido</button>
+        </div>
+    </div>
+
+    <!-- VENTANA FLOTANTE (MODAL) PARA PUBLICAR NOTICIA -->
+    <div id="modalNuevaNoticia" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-darkCard border border-zinc-800 w-full max-w-md rounded-2xl p-5 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+                <h3 class="text-sm font-bold text-gold uppercase tracking-wider">Crear Nueva Publicación</h3>
+                <button type="button" onclick="cerrarModalNoticia()" class="text-gray-500 hover:text-white"><i class="fa-solid fa-xmark text-base"></i></button>
+            </div>
+            <form id="formNuevaNoticia" onsubmit="publicarNoticia(event)" class="space-y-4">
+                <div>
+                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-gold mb-1">¿Qué está pasando? (Título)</label>
+                    <input type="text" id="noticiaTitulo" placeholder="Escribe un título corto..." required class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-gold mb-1">Detalles de la noticia</label>
+                    <textarea id="noticiaContenido" rows="4" placeholder="Escribe los detalles aquí al estilo WhatsApp..." required class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-3 py-2 text-xs text-white focus:outline-none resize-none"></textarea>
+                </div>
+                <div>
+                    <button type="button" onclick="document.getElementById('noticiaFoto').click()" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-gold text-xs font-bold px-3 py-2 rounded-xl transition-all">
+                        <i class="fa-solid fa-camera mr-1"></i> Adjuntar Foto (Opcional)
+                    </button>
+                    <input type="file" id="noticiaFoto" accept="image/*" class="hidden" onchange="procesarFotoNoticia(event)">
+                    <div id="previewFotoNoticia" class="mt-2 hidden w-full h-32 bg-cover bg-center rounded-xl border border-zinc-800"></div>
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-gold-dark via-gold to-gold-light text-black font-bold py-2.5 rounded-xl text-xs shadow-lg hover:brightness-110 transition-all">Publicar en ALBA</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- NAV BAR ACTUALIZADA CON BUSCADOR E ICONO -->
+    <nav class="bg-black border-b border-gold/20 px-4 py-3 flex justify-between items-center sticky top-0 z-50 gap-4">
+        <div class="flex items-center gap-3 flex-shrink-0">
+            <div class="bg-gradient-to-br from-gold via-gold-dark to-yellow-600 p-1.5 rounded-full"><i class="fa-solid fa-sun text-black text-xs"></i></div>
+            <span class="text-lg font-bold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-gold-light via-gold to-gold-dark">ALBA</span>
+        </div>
+        
+        <!-- BARRA DE BÚSQUEDA FLOTANTE (Solo visible cuando se inicia sesión) -->
+        <div id="contenedorBuscadorNav" class="hidden flex-grow max-w-xs relative">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-500 text-xs">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </span>
+            <input type="text" id="buscadorGlobal" placeholder="Buscar productor, comercio..." class="w-full bg-zinc-950 border border-zinc-800 focus:border-gold text-[11px] text-white rounded-xl pl-8 pr-3 py-1.5 focus:outline-none transition-all placeholder-gray-600">
+        </div>
+
+        <div id="miniPerfil" class="hidden flex items-center gap-2.5 flex-shrink-0">
+            <button type="button" onclick="salirDeLaApp()" class="text-xs text-red-400 hover:text-red-500 font-semibold mr-1"><i class="fa-solid fa-power-off"></i></button>
+            <div onclick="cambiarPestaña('configuracion')" id="avatarNav" class="w-8 h-8 rounded-full border border-gold bg-zinc-800 flex items-center justify-center text-gold text-xs font-bold cursor-pointer overflow-hidden bg-cover bg-center">
+                <i id="navIconoUser" class="fa-solid fa-user"></i>
+            </div>
+        </div>
+    </nav>
+
+    <input type="file" id="inputGaleriaPerfil" accept="image/*" class="hidden" onchange="procesarFotoGaleria(event)">
+    <input type="file" id="archivo-adjunto-alba" accept="image/*,video/*" class="hidden">
+
+    <main class="flex-grow flex items-center justify-center p-4 max-w-md mx-auto w-full mb-20">
+        
+        <div id="pantallaRegistro" class="w-full bg-darkCard border border-gray-800 p-6 rounded-2xl shadow-2xl space-y-6 text-center">
+            <div class="space-y-1">
+                <h2 id="tituloAcceso" class="text-2xl font-bold text-white">Acceso a ALBA</h2>
+                <p id="subtituloAcceso" class="text-gray-400 text-xs">Autenticación de seguridad para la plataforma</p>
+            </div>
+
+            <form id="formularioAcceso" class="space-y-4 hidden">
+                <div id="campoNombre" class="hidden">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1">Nombre de Usuario</label>
+                    <input type="text" id="inputUser" placeholder="Ej. Luis" class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div id="campoEstado" class="hidden">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1">Estado</label>
+                    <select id="inputEstado" class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-4 py-2.5 text-sm text-gray-400 focus:outline-none">
+                        <option value="">Selecciona tu estado</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1">Correo Electrónico</label>
+                    <input type="email" id="inputCorreo" placeholder="tu@correo.com" class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-gold mb-1">Contraseña</label>
+                    <input type="password" id="inputPassword" placeholder="Mínimo 6 caracteres" class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none">
+                </div>
+                <button type="submit" id="btnAccion" class="w-full bg-gradient-to-r from-gold-dark via-gold to-gold-light text-black font-bold py-2.5 rounded-lg text-sm transition-all shadow-lg hover:brightness-110">Entrar</button>
+            </form>
+
+            <div class="py-2 bg-zinc-950/40 border border-zinc-900 rounded-xl px-4">
+                <p class="text-[11px] text-gray-400 leading-normal">
+                    Para asegurar la máxima privacidad y verificación rápida en el ecosistema core, accede directamente con tu cuenta institucional o personal de Google.
+                </p>
+            </div>
+
+            <button type="button" id="btnGoogle" class="w-full bg-zinc-950 hover:bg-zinc-900 border-2 border-gold/40 text-white font-semibold py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-3 shadow-xl hover:border-gold">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-5 h-5" alt="Google">
+                Ingresar de inmediato con Google
+            </button>
+            
+            <div class="text-center pt-2 space-y-2">
+                <button type="button" id="btnAlternar" class="text-xs text-gold hover:underline hidden mx-auto">¿No tienes cuenta? Regístrate</button>
+                <p class="text-[10px] text-gray-500 font-medium pt-1">
+                    Al ingresar, declaras conocer y aceptar nuestras 
+                    <span onclick="abrirPoliticas()" class="text-gold/80 hover:text-gold cursor-pointer underline font-semibold">Políticas de Privacidad y Cero Comercio de Datos</span>.
+                </p>
+            </div>
+        </div>
+
+        <div id="appPrincipal" class="hidden w-full flex flex-col space-y-4">
+            <div id="tab-chats" class="tab-content flex flex-col h-[480px] bg-darkCard border border-gray-800 rounded-2xl overflow-hidden">
+                <div id="chatListaContactos" class="flex flex-col h-full">
+                    <div class="bg-black p-3 border-b border-gray-800"><span class="text-xs font-bold uppercase tracking-wider text-white">Mensajes</span></div>
+                    <div id="listaAmigosChat" class="flex-grow p-2 overflow-y-auto space-y-1"></div>
+                </div>
+                
+                <div id="chatActivo" class="hidden flex-col h-full justify-between">
+                    <div class="bg-black p-3 border-b border-gray-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2 max-w-[50%] truncate">
+                            <div id="chatAmigoAvatar" class="w-7 h-7 rounded-full bg-cover bg-center border border-gold/30 flex items-center justify-center bg-zinc-800 text-gold text-[10px] font-bold flex-shrink-0"></div>
+                            <span id="chatAmigoNombre" class="text-xs font-bold uppercase tracking-wider text-white truncate"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <button type="button" onclick="eliminarMensajesChat()" class="text-zinc-500 hover:text-red-500 text-xs px-2" title="Eliminar mensajes del chat"><i class="fa-solid fa-trash"></i></button>
+                            <button type="button" onclick="volverAListaChats()" class="text-gray-500 hover:text-white text-xs px-1.5"><i class="fa-solid fa-arrow-left"></i> Volver</button>
+                        </div>
+                    </div>
+                    <div id="chatBox" class="flex-grow p-4 overflow-y-auto space-y-3 bg-gradient-to-b from-darkCard to-black"></div>
+                    <form id="formularioChat" class="p-2 bg-black border-t border-gray-800 flex gap-2 items-center">
+                        <button type="button" id="btn-clip-alba" class="text-gray-500 hover:text-gold px-1 text-sm"><i class="fa-solid fa-paperclip"></i></button>
+                        <input type="text" id="chatMsg" placeholder="Escribe un mensaje aquí..." class="flex-grow bg-darkCard border border-gray-800 focus:border-gold rounded-xl px-3 py-2 text-xs text-white focus:outline-none" autocomplete="off">
+                        <button type="submit" class="bg-gold text-black px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-gold-dark"><i class="fa-solid fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="tab-amigos" class="tab-content hidden h-[480px] bg-darkCard border border-gray-800 rounded-2xl flex flex-col overflow-hidden">
+                <div class="bg-black p-3 border-b border-gray-800"><span class="text-xs font-bold uppercase tracking-wider text-white">Solicitudes Recibidas</span></div>
+                <div id="listaSolicitudesPendientes" class="p-3 overflow-y-auto space-y-2 bg-zinc-900/40 border-b border-zinc-900 max-h-[160px]"></div>
+                
+                <div class="bg-black p-3 border-b border-gray-800"><span class="text-xs font-bold uppercase tracking-wider text-white">Descubrir Personas</span></div>
+                <div id="listaUsuariosSugeridos" class="flex-grow p-4 overflow-y-auto space-y-2"></div>
+            </div>
+
+            <!-- PESTAÑA NUEVA: MURO DE NOTICIAS DE LA COMUNIDAD -->
+            <div id="tab-noticias" class="tab-content hidden h-[480px] bg-darkCard border border-gray-800 rounded-2xl flex flex-col overflow-hidden">
+                <div class="bg-black p-3 border-b border-gray-800 flex justify-between items-center">
+                    <span class="text-xs font-bold uppercase tracking-wider text-white">Muro de Noticias</span>
+                    <button type="button" onclick="abrirModalNoticia()" class="bg-gold text-black text-[10px] font-bold px-2.5 py-1 rounded-lg hover:bg-gold-dark transition-all">
+                        ➕ Compartir Noticia
+                    </button>
+                </div>
+                <div id="muroNoticiasContenedor" class="flex-grow p-3 overflow-y-auto space-y-4 bg-gradient-to-b from-darkCard to-black">
+                    <!-- Las publicaciones se cargan de forma dinámica aquí -->
+                </div>
+            </div>
+
+            <div id="tab-configuracion" class="tab-content hidden h-[480px] bg-darkCard border border-gray-800 rounded-2xl flex flex-col p-5 overflow-y-auto">
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider border-b border-gray-800 pb-2">Editar Mi Perfil</h3>
+                    
+                    <div class="flex flex-col items-center space-y-3 pt-1">
+                        <div id="previewFotoPerfil" class="w-24 h-24 rounded-full border-2 border-gold bg-zinc-800 flex items-center justify-center text-gold text-3xl font-bold overflow-hidden bg-cover bg-center">
+                            <i id="avatarConfigIcon" class="fa-solid fa-user"></i>
+                        </div>
+                        <button type="button" onclick="document.getElementById('inputGaleriaPerfil').click()" class="text-xs text-gold hover:underline font-semibold"><i class="fa-solid fa-camera mr-1"></i> Cambiar Foto</button>
+                        
+                        <div id="contenedorQR" class="p-3 border border-gold/20 rounded-xl bg-zinc-950 text-center w-full max-w-[150px] shadow-lg">
+                            <p class="text-gold text-[9px] font-bold uppercase tracking-widest mb-2">Acceso Rápido</p>
+                            <img id="alba-qr-dinamico" src="" alt="QR ALBA" class="mx-auto rounded-md shadow-md border border-gold/40">
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2">
+                        <div>
+                            <label class="block text-[10px] font-semibold uppercase tracking-wider text-gold mb-1">Nombre en la App</label>
+                            <input type="text" id="configInputNombre" class="w-full bg-black border border-gray-800 focus:border-gold rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+                        </div>
+                        <button type="button" onclick="guardarCambiosPerfil()" class="w-full bg-gradient-to-r from-gold-dark via-gold to-gold-light text-black font-bold py-2 rounded-lg text-xs transition-all shadow-md hover:brightness-110 mt-1">Guardar Cambios</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- BANDEJA INFERIOR ACTUALIZADA CON EL BOTÓN DE NOTICIAS -->
+    <div id="bandejaInferior" class="hidden fixed bottom-0 left-0 right-0 bg-black border-t border-gray-900 py-2.5 px-4 flex justify-around items-center z-50">
+        <button type="button" id="navChats" onclick="cambiarPestaña('chats')" class="nav-btn flex flex-col items-center gap-0.5 text-gold"><i class="fa-solid fa-comments text-lg"></i><span class="text-[9px]">Chats</span></button>
+        <button type="button" id="navAmigos" onclick="cambiarPestaña('amigos')" class="nav-btn flex flex-col items-center gap-0.5 text-gray-600"><i class="fa-solid fa-user-group text-lg"></i><span class="text-[9px]">Conectar</span></button>
+        <button type="button" id="navNoticias" onclick="cambiarPestaña('noticias')" class="nav-btn flex flex-col items-center gap-0.5 text-gray-600"><i class="fa-solid fa-newspaper text-lg"></i><span class="text-[9px]">Noticias</span></button>
+        <button type="button" id="navConfiguracion" onclick="cambiarPestaña('configuracion')" class="nav-btn flex flex-col items-center gap-0.5 text-gray-600"><i class="fa-solid fa-gear text-lg"></i><span class="text-[9px]">Ajustes</span></button>
+    </div>
+
+    <footer class="bg-black border-t border-gray-900 py-4 text-center text-[11px] text-gray-600 mb-14"><p>&copy; 2026 ALBA.</p></footer>
+
+    <!-- Librerías oficiales estables v8 -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCsflClieXF719mJb_Yqu0z06Ytg2Dj8Jk",
+            authDomain: "alba-fd4f2.firebaseapp.com",
+            databaseURL: "https://alba-fd4f2-default-rtdb.firebaseio.com",
+            projectId: "alba-fd4f2",
+            storageBucket: "alba-fd4f2.firebasestorage.app",
+            messagingSenderId: "864153029169",
+            appId: "1:864153029169:web:764ece9bcff123c012a310",
+            measurementId: "G-NFENH5V69K"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        let modoRegistro = false;
+        let usuarioActualId = null;
+        let amigoActualId = null;
+        let oyenteChatActivo = null;
+        let fotoNoticiaBase64 = ""; // Almacenamiento temporal del adjunto
+
+        const estados = ["Amazonas", "Anzoátegui", "Apure", "Aragua", "Barinas", "Bolívar", "Carabobo", "Cojedes", "Delta Amacuro", "Distrito Capital", "Falcón", "Guárico", "Lara", "Mérida", "Miranda", "Monagas", "Nueva Esparta", "Portuguesa", "Sucre", "Táchira", "Trujillo", "Vargas", "Yaracuy", "Zulia"];
+        const selectEst = document.getElementById('inputEstado');
+        if(selectEst) estados.forEach(e => selectEst.innerHTML += `<option value="${e}">${e}</option>`);
+
+        const qrImg = document.getElementById('alba-qr-dinamico');
+        if(qrImg) {
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(window.location.href)}`;
+        }
+
+        function abrirPoliticas() {
+            const m = document.getElementById('modalPoliticas');
+            if(m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+        }
+        function cerrarPoliticas() {
+            const m = document.getElementById('modalPoliticas');
+            if(m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+        }
+
+        // CONTROLADORES DE LA VENTANA FLOTANTE DE NOTICIAS
+        function abrirModalNoticia() {
+            const m = document.getElementById('modalNuevaNoticia');
+            if(m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+        }
+        function cerrarModalNoticia() {
+            const m = document.getElementById('modalNuevaNoticia');
+            if(m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+            document.getElementById('formNuevaNoticia').reset();
+            const preview = document.getElementById('previewFotoNoticia');
+            preview.classList.add('hidden');
+            preview.style.backgroundImage = "none";
+            fotoNoticiaBase64 = "";
+        }
+
+        function procesarFotoNoticia(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const lector = new FileReader();
+            lector.onload = function(evt) {
+                fotoNoticiaBase64 = evt.target.result;
+                const preview = document.getElementById('previewFotoNoticia');
+                preview.style.backgroundImage = `url('${fotoNoticiaBase64}')`;
+                preview.classList.remove('hidden');
+            };
+            lector.readAsDataURL(file);
+        }
+
+        function mostrarAlerta(msj) {
+            const toast = document.getElementById('toast');
+            if(toast) {
+                toast.innerText = msj;
+                toast.classList.remove('hidden');
+                setTimeout(() => { toast.classList.add('hidden'); }, 4000);
+            }
+        }
+
+        document.getElementById('btnGoogle').addEventListener('click', function() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .then((result) => {
+                    const user = result.user;
+                    database.ref('usuarios/' + user.uid).once('value').then((snapshot) => {
+                        if (!snapshot.exists()) {
+                            database.ref('usuarios/' + user.uid).set({
+                                uid: user.uid,
+                                nombre: user.displayName || "Usuario Alba",
+                                estado: "Cojedes", 
+                                correo: user.email,
+                                avatar: user.photoURL || "",
+                                conexion: "offline"
+                            }).then(() => {
+                                mostrarAlerta("✨ Cuenta registrada vía Google.");
+                                entrarALaApp(user.uid);
+                            });
+                        } else {
+                            mostrarAlerta("🔓 Acceso autorizado vía Google.");
+                            entrarALaApp(user.uid);
+                        }
+                    });
+                })
+                .catch((error) => {
+                    mostrarAlerta("Error con Google: " + error.message);
+                });
+        });
+
+        function monitorearConexion(uid) {
+            const miEstadoRef = database.ref('usuarios/' + uid + '/conexion');
+            const infoConexionRef = database.ref('.info/connected');
+            infoConexionRef.on('value', (snapshot) => {
+                if (snapshot.val() == false) return;
+                miEstadoRef.onDisconnect().set("offline").then(() => {
+                    miEstadoRef.set("online");
+                });
+            });
+        }
+
+        function entrarALaApp(uid) {
+            usuarioActualId = uid;
+            monitorearConexion(uid);
+
+            database.ref('usuarios/' + uid).on('value', snapshot => {
+                const misDatos = snapshot.val();
+                if(misDatos) {
+                    document.getElementById('configInputNombre').value = misDatos.nombre || "";
+                    if(misDatos.avatar) {
+                        document.getElementById('avatarNav').style.backgroundImage = `url('${misDatos.avatar}')`;
+                        document.getElementById('navIconoUser').classList.add('hidden');
+                        document.getElementById('previewFotoPerfil').style.backgroundImage = `url('${misDatos.avatar}')`;
+                        document.getElementById('avatarConfigIcon').classList.add('hidden');
+                    } else {
+                        document.getElementById('avatarNav').style.backgroundImage = "none";
+                        document.getElementById('navIconoUser').classList.remove('hidden');
+                        document.getElementById('previewFotoPerfil').style.backgroundImage = "none";
+                        document.getElementById('avatarConfigIcon').classList.remove('hidden');
+                    }
+                }
+            });
+
+            document.getElementById('pantallaRegistro').classList.add('hidden');
+            document.getElementById('miniPerfil').classList.remove('hidden');
+            document.getElementById('appPrincipal').classList.remove('hidden');
+            document.getElementById('bandejaInferior').classList.remove('hidden');
+            document.getElementById('contenedorBuscadorNav').classList.remove('hidden'); // Muestra la lupa al entrar
+
+            document.getElementById('formularioChat').onsubmit = function(e) {
+                enviarMensajeDesdeInput(e);
+            };
+
+            document.getElementById('btn-clip-alba').onclick = function() {
+                document.getElementById('archivo-adjunto-alba').click();
+            };
+
+            escucharUsuariosYAmigos();
+            escucharSolicitudesPendientes(uid); 
+            escucharMuroNoticias(); 
+            cambiarPestaña('chats');
+        }
+
+        // ENTRADA DE NUEVAS PUBLICACIONES A FIREBASE
+        function publicarNoticia(e) {
+            e.preventDefault();
+            if(!usuarioActualId) return;
+
+            const titulo = document.getElementById('noticiaTitulo').value.trim();
+            const contenido = document.getElementById('noticiaContenido').value.trim();
+
+            database.ref('usuarios/' + usuarioActualId).once('value').then(snapshot => {
+                const autor = snapshot.val();
+                const nuevaNoticiaRef = database.ref('noticias').push();
+                
+                nuevaNoticiaRef.set({
+                    id: nuevaNoticiaRef.key,
+                    autorId: usuarioActualId,
+                    autorNombre: autor.nombre || "Usuario ALBA",
+                    autorAvatar: autor.avatar || "",
+                    titulo: titulo,
+                    contenido: contenido,
+                    foto: fotoNoticiaBase64,
+                    fecha: Date.now()
+                }).then(() => {
+                    mostrarAlerta("📢 ¡Noticia distribuida en el muro!");
+                    cerrarModalNoticia();
+                }).catch(err => mostrarAlerta("Error al publicar: " + err.message));
+            });
+        }
+
+        // ESCUCHAR EN TIEMPO REAL EL MURO, COMENTARIOS Y LIKES
+        function escucharMuroNoticias() {
+            database.ref('noticias').on('value', snapshot => {
+                const contenedor = document.getElementById('muroNoticiasContenedor');
+                if(!contenedor) return;
+                contenedor.innerHTML = "";
+                
+                const publicaciones = snapshot.val();
+                if(!publicaciones) {
+                    contenedor.innerHTML = `<div class="text-center text-gray-600 text-[10px] font-semibold uppercase tracking-wider pt-12">No hay noticias en el ecosistema. ¡Sé el primero en compartir!</div>`;
+                    return;
+                }
+
+                const listaOrdenada = Object.values(publicaciones).sort((a, b) => b.fecha - a.fecha);
+
+                listaOrdenada.forEach(post => {
+                    const avatarStyle = post.autorAvatar ? `style="background-image: url('${post.autorAvatar}')"` : "";
+                    const inicial = !post.autorAvatar ? post.autorNombre.charAt(0).toUpperCase() : "";
+                    const fotoHtml = post.foto ? `<img src="${post.foto}" class="w-full h-auto max-h-52 object-cover rounded-xl border border-zinc-800/80 my-2.5">` : "";
+                    
+                    const likesCount = post.likes ? Object.keys(post.likes).length : 0;
+                    const leDiLike = post.likes && post.likes[usuarioActualId] ? 'text-red-500' : 'text-gray-500 hover:text-red-500';
+
+                    let comentariosHtml = "";
+                    if(post.comentarios) {
+                        for(let cId in post.comentarios) {
+                            const c = post.comentarios[cId];
+                            comentariosHtml += `
+                                <div class="bg-black/40 rounded-xl p-2 border border-zinc-900 text-[11px] leading-relaxed">
+                                    <span class="font-bold text-gold mr-1 uppercase text-[10px]">${c.nombre}:</span>
+                                    <span class="text-gray-300">${c.texto}</span>
+                                </div>
+                            `;
+                        }
+                    }
+
+                    contenedor.innerHTML += `
+                        <div class="bg-zinc-950/80 border border-zinc-900 rounded-2xl p-4 shadow-xl flex flex-col space-y-2">
+                            <div class="flex items-center gap-2.5">
+                                <div ${avatarStyle} class="w-8 h-8 rounded-full bg-cover bg-center bg-zinc-800 border border-gold/20 flex items-center justify-center text-gold text-xs font-bold">${inicial}</div>
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-bold text-white uppercase">${post.autorNombre}</span>
+                                    <span class="text-[9px] text-gray-500">${new Date(post.fecha).toLocaleDateString()} - ${new Date(post.fecha).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="pt-1">
+                                <h4 class="text-sm font-bold text-gold/90 uppercase tracking-wide">${post.titulo}</h4>
+                                <p class="text-xs text-gray-300 mt-1 whitespace-pre-line leading-relaxed">${post.contenido}</p>
+                            </div>
+                            
+                            ${fotoHtml}
+                            
+                            <div class="flex items-center gap-4 border-t border-b border-zinc-900/50 py-2 mt-2 text-xs font-bold text-gray-500">
+                                <button onclick="alternarLike('${post.id}')" class="flex items-center gap-1.5 transition-colors ${leDiLike}">
+                                    <i class="fa-solid fa-heart"></i> <span>${likesCount} Me gusta</span>
+                                </button>
+                                <button onclick="document.getElementById('box-c-${post.id}').classList.toggle('hidden')" class="flex items-center gap-1.5 hover:text-gold transition-colors">
+                                    <i class="fa-solid fa-comment"></i> <span>Comentarios</span>
+                                </button>
+                            </div>
+
+                            <div id="box-c-${post.id}" class="hidden space-y-3 pt-2">
+                                <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                                    ${comentariosHtml}
+                                </div>
+                                <form onsubmit="agregarComentario(event, '${post.id}')" class="flex gap-2 items-center">
+                                    <input type="text" id="input-c-${post.id}" placeholder="Escribe un comentario..." required class="flex-grow bg-black border border-gray-800 focus:border-gold rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none">
+                                    <button type="submit" class="bg-zinc-900 border border-gold/40 text-gold hover:bg-gold hover:text-black px-3 py-1.5 rounded-xl text-xs font-bold transition-all"><i class="fa-solid fa-paper-plane"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        function alternarLike(postId) {
+            if(!usuarioActualId) return;
+            const likeRef = database.ref(`noticias/${postId}/likes/${usuarioActualId}`);
+            likeRef.once('value').then(snapshot => {
+                if(snapshot.exists()) {
+                    likeRef.remove();
+                } else {
+                    likeRef.set(true);
+                }
+            });
+        }
+
+        function agregarComentario(e, postId) {
+            e.preventDefault();
+            if(!usuarioActualId) return;
+
+            const input = document.getElementById(`input-c-${postId}`);
+            const texto = input.value.trim();
+            if(!texto) return;
+
+            database.ref('usuarios/' + usuarioActualId).once('value').then(snapshot => {
+                const autor = snapshot.val();
+                database.ref(`noticias/${postId}/comentarios`).push({
+                    usuarioId: usuarioActualId,
+                    nombre: autor.nombre || "Usuario ALBA",
+                    texto: texto,
+                    fecha: Date.now()
+                }).then(() => {
+                    input.value = "";
+                });
+            });
+        }
+
+        function salirDeLaApp() {
+            if(oyenteChatActivo) { oyenteChatActivo.off(); }
+            if(usuarioActualId) database.ref('usuarios/' + usuarioActualId + '/conexion').set("offline");
+            
+            auth.signOut().then(() => {
+                document.getElementById('pantallaRegistro').classList.remove('hidden');
+                document.getElementById('miniPerfil').classList.add('hidden');
+                document.getElementById('appPrincipal').classList.add('hidden');
+                document.getElementById('bandejaInferior').classList.add('hidden');
+                document.getElementById('contenedorBuscadorNav').classList.add('hidden'); // Oculta el buscador al salir
+                usuarioActualId = null;
+                amigoActualId = null;
+            });
+        }
+
+        function escucharUsuariosYAmigos() {
+            database.ref('usuarios').on('value', snapshot => {
+                const usuarios = snapshot.val();
+                const listaSugeridos = document.getElementById('listaUsuariosSugeridos');
+                if(!listaSugeridos) return;
+                listaSugeridos.innerHTML = "";
+                
+                for(let uid in usuarios) {
+                    if(uid === usuarioActualId) continue;
+                    const u = usuarios[uid];
+                    const nombreMostrar = u.nombre ? u.nombre : "Usuario Alba";
+                    const avatarStyle = u.avatar ? `style="background-image: url('${u.avatar}')"` : "";
+                    const inicial = !u.avatar ? nombreMostrar.charAt(0).toUpperCase() : "";
+                    
+                    listaSugeridos.innerHTML += `
+                        <div class="flex items-center justify-between p-2.5 bg-zinc-950 border border-zinc-900 rounded-xl">
+                            <div class="flex items-center gap-2.5">
+                                <div ${avatarStyle} class="w-8 h-8 rounded-full bg-cover bg-center bg-zinc-800 border border-gold/20 flex items-center justify-center text-gold text-xs font-bold">${inicial}</div>
+                                <div class="flex flex-col">
+                                    <span class="text-xs font-bold text-white uppercase">${nombreMostrar}</span>
+                                    <span class="text-[9px] text-gray-500 font-medium"><i class="fa-solid fa-location-dot text-[8px] text-gold/60 mr-0.5"></i> ${u.estado || 'Venezuela'}</span>
+                                </div>
+                            </div>
+                            <button onclick="enviarSolicitudAmistad('${uid}', '${nombreMostrar}')" class="bg-zinc-900 hover:bg-gold hover:text-black border border-gold/30 text-gold text-[10px] font-bold px-3 py-1.5 rounded-lg transition-colors">Conectar</button>
+                        </div>
+                    `;
+                }
+            });
+
+            database.ref('amigos/' + usuarioActualId).on('value', snapshot => {
+                const misAmigos = snapshot.val();
+                const listaAmigosBandeja = document.getElementById('listaAmigosChat');
+                if(!listaAmigosBandeja) return;
+                listaAmigosBandeja.innerHTML = "";
+
+                if (!misAmigos) {
+                    listaAmigosBandeja.innerHTML = `<div class="text-center text-gray-600 text-[10px] font-semibold uppercase tracking-wider pt-8">No tienes chats activos. ¡Busca usuarios en Conectar!</div>`;
+                    return;
+                }
+
+                const chatsOcultos = JSON.parse(localStorage.getItem(`ocultos_${usuarioActualId}`)) || [];
+                let amigosDibujados = 0;
+
+                for(let amigoId in misAmigos) {
+                    if (chatsOcultos.includes(amigoId)) continue;
+                    
+                    amigosDibujados++;
+                    const datosAmigo = misAmigos[amigoId];
+                    const avatarStyle = datosAmigo.avatar ? `style="background-image: url('${datosAmigo.avatar}')"` : "";
+                    const inicial = !datosAmigo.avatar ? datosAmigo.nombre.charAt(0).toUpperCase() : "";
+
+                    listaAmigosBandeja.innerHTML += `
+                        <div class="flex items-center justify-between p-2.5 hover:bg-zinc-900/50 rounded-xl transition-all border-b border-zinc-900/30 w-full group">
+                            <div onclick="abrirChatConAmigo('${amigoId}', '${datosAmigo.nombre}', '${datosAmigo.avatar || ''}')" class="flex items-center gap-2.5 flex-grow cursor-pointer truncate">
+                                <div ${avatarStyle} class="w-8 h-8 rounded-full bg-cover bg-center bg-zinc-800 border border-gold/20 flex items-center justify-center text-gold text-xs font-bold flex-shrink-0">${inicial}</div>
+                                <div class="flex flex-col truncate">
+                                    <span class="text-xs font-bold text-gray-200 uppercase truncate">${datosAmigo.nombre}</span>
+                                    <span class="text-[9px] text-gray-400 truncate">Presiona para chatear</span>
+                                </div>
+                            </div>
+                            <button onclick="ocultarChatDeVista(event, '${amigoId}')" class="text-zinc-600 hover:text-gold p-2 text-xs transition-colors flex-shrink-0" title="Ocultar conversación">
+                                <i class="fa-solid fa-eye-slash"></i>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                if (amigosDibujados === 0) {
+                    listaAmigosBandeja.innerHTML = `<div class="text-center text-gray-600 text-[10px] font-semibold uppercase tracking-wider pt-8">Bandeja limpia. Tus amigos siguen en "Conectar".</div>`;
+                }
+            });
+        }
+
+        function ocultarChatDeVista(e, idAmigo) {
+            if(e) e.stopPropagation();
+            if (!usuarioActualId) return;
+            
+            let chatsOcultos = JSON.parse(localStorage.getItem(`ocultos_${usuarioActualId}`)) || [];
+            if (!chatsOcultos.includes(idAmigo)) {
+                chatsOcultos.push(idAmigo);
+                localStorage.setItem(`ocultos_${usuarioActualId}`, JSON.stringify(chatsOcultos));
+            }
+            
+            mostrarAlerta("👁️ Chat ocultado de la lista principal.");
+            if (amigoActualId === idAmigo) { volverAListaChats(); }
+            database.ref('amigos/' + usuarioActualId).once('value');
+        }
+
+        function eliminarMensajesChat() {
+            if (!usuarioActualId || !amigoActualId) return;
+            if (!confirm("⚠️ ¿Estás seguro de que quieres eliminar TODOS los mensajes de este chat?")) return;
+
+            const salaId = usuarioActualId < amigoActualId ? `${usuarioActualId}_${amigoActualId}` : `${amigoActualId}_${usuarioActualId}`;
+            database.ref('chats/' + salaId).remove()
+            .then(() => {
+                document.getElementById('chatBox').innerHTML = "";
+                mostrarAlerta("🗑️ Historial de chat vaciado con éxito.");
+            })
+            .catch(err => mostrarAlerta("Error al eliminar mensajes: " + err.message));
+        }
+
+        function enviarSolicitudAmistad(idDestinatario, nombreDestinatario) {
+            if(!usuarioActualId) return mostrarAlerta("Debes iniciar sesión primero.");
+            database.ref('usuarios/' + usuarioActualId).once('value').then(snap => {
+                const miPerfil = snap.val();
+                const miNombre = (miPerfil && miPerfil.nombre) ? miPerfil.nombre : "Usuario Alba";
+                const miAvatar = (miPerfil && miPerfil.avatar) ? miPerfil.avatar : "";
+
+                database.ref('solicitudes/' + idDestinatario + '/' + usuarioActualId).set({
+                    remitenteId: usuarioActualId,
+                    remitenteNombre: miNombre,
+                    remitenteAvatar: miAvatar,
+                    fecha: Date.now()
+                }).then(() => {
+                    mostrarAlerta(`✉️ Solicitud enviada a ${nombreDestinatario}`);
+                }).catch(err => mostrarAlerta("Error al conectar: " + err.message));
+            });
+        }
+
+        function escucharSolicitudesPendientes(uid) {
+            database.ref('solicitudes/' + uid).on('value', snapshot => {
+                const solicitudes = snapshot.val();
+                const contenedorReq = document.getElementById('listaSolicitudesPendientes');
+                if(!contenedorReq) return;
+                contenedorReq.innerHTML = "";
+
+                if(!solicitudes) {
+                    contenedorReq.innerHTML = `<div class="text-center text-gray-600 text-[10px] font-semibold uppercase tracking-wider py-2">No tienes solicitudes pendientes</div>`;
+                    return;
+                }
+
+                for(let idRemitente in solicitudes) {
+                    const req = solicitudes[idRemitente];
+                    const avatarStyle = req.remitenteAvatar ? `style="background-image: url('${req.remitenteAvatar}')"` : "";
+                    const inicial = !req.remitenteAvatar ? req.remitenteNombre.charAt(0).toUpperCase() : "";
+
+                    contenedorReq.innerHTML += `
+                        <div class="flex items-center justify-between p-2 bg-black border border-zinc-800 rounded-xl w-full">
+                            <div class="flex items-center gap-2">
+                                <div ${avatarStyle} class="w-7 h-7 rounded-full bg-cover bg-center bg-zinc-800 border border-gold/20 flex items-center justify-center text-gold text-[10px] font-bold">${inicial}</div>
+                                <span class="text-xs font-bold text-white uppercase">${req.remitenteNombre}</span>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="responderSolicitud('${idRemitente}', '${req.remitenteNombre}', '${req.remitenteAvatar || ''}', true)" class="bg-gold text-black text-[9px] font-bold px-2 py-1 rounded-md hover:brightness-110">Aceptar</button>
+                                <button onclick="responderSolicitud('${idRemitente}', '', '', false)" class="bg-zinc-800 hover:bg-red-900 text-gray-400 hover:text-white text-[9px] font-bold px-2 py-1 rounded-md transition-colors">Ignorar</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function responderSolicitud(idRemitente, nombreRemitente, avatarRemitente, aceptar) {
+            database.ref('solicitudes/' + usuarioActualId + '/' + idRemitente).remove()
+            .then(() => {
+                if(aceptar) {
+                    database.ref('usuarios/' + usuarioActualId).once('value').then(snap => {
+                        const miPerfil = snap.val();
+                        const miNombre = (miPerfil && miPerfil.nombre) ? miPerfil.nombre : "Usuario Alba";
+                        const miAvatar = (miPerfil && miPerfil.avatar) ? miPerfil.avatar : "";
+
+                        database.ref('amigos/' + usuarioActualId + '/' + idRemitente).set({ nombre: nombreRemitente, avatar: avatarRemitente });
+                        database.ref('amigos/' + idRemitente + '/' + usuarioActualId).set({ nombre: miNombre, avatar: miAvatar });
+                        mostrarAlerta("✨ ¡Solicitud aceptada!");
+                    });
+                } else {
+                    mostrarAlerta("Solicitud ignorada.");
+                }
+            }).catch(err => mostrarAlerta("Error al procesar: " + err.message));
+        }
+
+        function abrirChatConAmigo(idAmigo, nombreAmigo, avatarAmigo) {
+            amigoActualId = idAmigo;
+
+            if (usuarioActualId) {
+                let chatsOcultos = JSON.parse(localStorage.getItem(`ocultos_${usuarioActualId}`)) || [];
+                if (chatsOcultos.includes(idAmigo)) {
+                    chatsOcultos = chatsOcultos.filter(id => id !== idAmigo);
+                    localStorage.setItem(`ocultos_${usuarioActualId}`, JSON.stringify(chatsOcultos));
+                }
+            }
+
+            document.getElementById('chatListaContactos').classList.add('hidden');
+            const chatActivo = document.getElementById('chatActivo');
+            chatActivo.classList.remove('hidden');
+            chatActivo.classList.add('flex');
+            
+            document.getElementById('chatAmigoNombre').innerText = nombreAmigo;
+            const avatarBox = document.getElementById('chatAmigoAvatar');
+            if (avatarAmigo) {
+                avatarBox.style.backgroundImage = `url('${avatarAmigo}')`;
+                avatarBox.innerText = "";
+            } else {
+                avatarBox.style.backgroundImage = "none";
+                avatarBox.innerText = nombreAmigo.charAt(0).toUpperCase();
+            }
+
+            const salaId = usuarioActualId < idAmigo ? `${usuarioActualId}_${idAmigo}` : `${idAmigo}_${usuarioActualId}`;
+
+            const nombreSalaJitsi = `Alba_Call_${salaId}`;
+            const contenedorBotonesViejos = document.getElementById('alba-calls-container');
+            if (contenedorBotonesViejos) contenedorBotonesViejos.remove();
+
+            const contenedorBotones = document.createElement('div');
+            contenedorBotones.id = 'alba-calls-container';
+            contenedorBotones.className = "flex items-center gap-2.5 ml-auto pr-1 flex-shrink-0";
+
+            const btnLlamada = document.createElement('button');
+            btnLlamada.type = 'button';
+            btnLlamada.innerHTML = '<i class="fa-solid fa-phone text-xs text-zinc-400 hover:text-white p-1"></i>';
+            btnLlamada.onclick = () => { window.open(`https://meet.jit.si/${nombreSalaJitsi}#config.startWithVideoMuted=true`, '_blank'); };
+
+            const btnVideo = document.createElement('button');
+            btnVideo.type = 'button';
+            btnVideo.innerHTML = '<i class="fa-solid fa-video text-xs text-zinc-400 hover:text-gold p-1"></i>';
+            btnVideo.onclick = () => { window.open(`https://meet.jit.si/${nombreSalaJitsi}`, '_blank'); };
+
+            contenedorBotones.appendChild(btnLlamada);
+            contenedorBotones.appendChild(btnVideo);
+            document.getElementById('chatAmigoNombre').parentElement.appendChild(contenedorBotones);
+
+            const inputArchivo = document.getElementById('archivo-adjunto-alba');
+            inputArchivo.onchange = function() {
+                const file = this.files[0];
+                if (!file) return;
+                let tipoMensaje = file.type.startsWith('image/') ? 'foto' : (file.type.startsWith('video/') ? 'video' : '');
+                if(!tipoMensaje) return;
+
+                const lector = new FileReader();
+                lector.onload = function(e) {
+                    database.ref('chats/' + salaId).push({
+                        remitente: usuarioActualId,
+                        texto: tipoMensaje === 'foto' ? "🖼️ Foto" : "🎬 Video",
+                        url: e.target.result,
+                        tipo: tipoMensaje,
+                        fecha: Date.now()
+                    });
+                };
+                lector.readAsDataURL(file);
+            };
+
+            const chatBox = document.getElementById('chatBox');
+            chatBox.innerHTML = "";
+            if (oyenteChatActivo) { oyenteChatActivo.off(); }
+
+            oyenteChatActivo = database.ref('chats/' + salaId);
+            
+            oyenteChatActivo.limitToLast(1).once('child_added', (snap) => {
+                if(usuarioActualId) {
+                    let ocultos = JSON.parse(localStorage.getItem(`ocultos_${usuarioActualId}`)) || [];
+                    if (ocultos.includes(idAmigo)) {
+                        ocultos = ocultos.filter(id => id !== idAmigo);
+                        localStorage.setItem(`ocultos_${usuarioActualId}`, JSON.stringify(ocultos));
+                    }
+                }
+            });
+
+            oyenteChatActivo.on('child_added', (snapshot) => {
+                const msg = snapshot.val();
+                const esMio = msg.remitente === usuarioActualId;
+                const alineacion = esMio ? 'justify-end' : 'justify-start';
+                const colorBg = esMio ? 'bg-gold text-black font-semibold' : 'bg-zinc-800 text-white';
+                
+                let contenido = msg.texto;
+                if(msg.tipo === 'foto') contenido = `<img src="${msg.url}" class="max-w-[180px] rounded-lg border border-zinc-700">`;
+                if(msg.tipo === 'video') contenido = `<video src="${msg.url}" controls class="max-w-[180px] rounded-lg border border-zinc-700"></video>`;
+
+                chatBox.innerHTML += `
+                    <div class="flex ${alineacion} w-full">
+                        <div class="${colorBg} rounded-xl px-3 py-2 text-xs max-w-[70%] shadow-md break-words">
+                            ${contenido}
+                        </div>
+                    </div>
+                `;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            });
+        }
+
+        function enviarMensajeDesdeInput(e) {
+            if(e) e.preventDefault();
+            const txt = document.getElementById('chatMsg').value.trim();
+            if(!txt || !amigoActualId) return;
+            
+            const salaId = usuarioActualId < amigoActualId ? `${usuarioActualId}_${amigoActualId}` : `${amigoActualId}_${usuarioActualId}`;
+            
+            database.ref('chats/' + salaId).push({
+                remitente: usuarioActualId,
+                texto: txt,
+                tipo: 'texto',
+                fecha: Date.now()
+            }).then(() => {
+                document.getElementById('chatMsg').value = "";
+                document.getElementById('chatBox').scrollTop = document.getElementById('chatBox').scrollHeight;
+            }).catch(err => {
+                mostrarAlerta("Error al enviar mensaje: " + err.message);
+            });
+        }
+
+        function volverAListaChats() {
+            document.getElementById('chatListaContactos').classList.remove('hidden');
+            document.getElementById('chatActivo').classList.add('hidden');
+            document.getElementById('chatActivo').classList.remove('flex');
+            if(oyenteChatActivo) { oyenteChatActivo.off(); }
+            amigoActualId = null;
+        }
+
+        function cambiarPestaña(pestana) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${pestana}`).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('text-gold'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.add('text-gray-600'));
+            
+            if(pestana === 'chats') document.getElementById('navChats').classList.add('text-gold');
+            if(pestana === 'amigos') document.getElementById('navAmigos').classList.add('text-gold');
+            if(pestana === 'noticias') document.getElementById('navNoticias').classList.add('text-gold');
+            if(pestana === 'configuracion') document.getElementById('navConfiguracion').classList.add('text-gold');
+        }
+
+        function procesarFotoGaleria(e) {
+            const file = e.target.files[0];
+            if(!file || !usuarioActualId) return;
+            const lector = new FileReader();
+            lector.onload = function(evt) {
+                database.ref('usuarios/' + usuarioActualId).update({ avatar: evt.target.result })
+                .then(() => mostrarAlerta("📸 ¡Foto de perfil actualizada!"));
+            };
+            lector.readAsDataURL(file);
+        }
+
+        function guardarCambiosPerfil() {
+            const nuevoNombre = document.getElementById('configInputNombre').value.trim();
+            if(!nuevoNombre || !usuarioActualId) return;
+            database.ref('usuarios/' + usuarioActualId).update({ nombre: nuevoNombre })
+            .then(() => mostrarAlerta("✨ ¡Nombre actualizado con éxito!"));
+        }
+    </script>
+</body>
+</html>
